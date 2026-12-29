@@ -66,7 +66,9 @@ public class PortScanner {
                     soket.connect(new InetSocketAddress(hedef, portNumarasi), zamanAsimi);
                     soket.close();
 
-                    System.out.println("[+] Acik port -> " + portNumarasi);
+                    String banner = BannerGrabber.bannerAl(hedef, portNumarasi, zamanAsimi);
+                    String ek = banner.isEmpty() ? "" : " | " + banner;
+                    System.out.println("[+] Acik port -> " + portNumarasi + ek);
                     synchronized(acikPortlar) {
                         acikPortlar.add(portNumarasi);
                     }
