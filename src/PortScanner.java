@@ -38,11 +38,18 @@ public class PortScanner {
             return;
         }
 
-        System.out.print("Thread (Hiz - Onerilen 50-100 arasi): ");
-        int threadSayisi = 50;
+        System.out.print("Thread (Hiz - Onerilen 50-100 arasi, bos birakirsan 50): ");
+        int threadSayisi;
+        int zamanAsimi;
         try {
-            threadSayisi = Integer.parseInt(scan.nextLine());
-        } catch (Exception e) {}
+            threadSayisi = SayiGirdisi.oku(scan.nextLine(), 50, 1, 500, "Thread");
+            System.out.print("Zaman asimi ms (bos birakirsan 2000): ");
+            zamanAsimi = SayiGirdisi.oku(scan.nextLine(), 2000, 100, 30000, "Zaman asimi");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Hatali ayar: " + e.getMessage());
+            scan.close();
+            return;
+        }
 
         System.out.println("\n>> Tarama baslatiliyor: " + hedef);
         System.out.println(">> Lutfen bekleyin, sonuclar hazirlaniyor...\n");
@@ -56,7 +63,7 @@ public class PortScanner {
             havuz.submit(() -> {
                 try {
                     Socket soket = new Socket();
-                    soket.connect(new InetSocketAddress(hedef, portNumarasi), 2000);
+                    soket.connect(new InetSocketAddress(hedef, portNumarasi), zamanAsimi);
                     soket.close();
 
                     System.out.println("[+] Acik port -> " + portNumarasi);
