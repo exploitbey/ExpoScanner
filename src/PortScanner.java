@@ -20,8 +20,16 @@ public class PortScanner {
         System.out.println("###################################");
         System.out.println();
 
-        System.out.print("Hedef IP veya site: ");
-        String hedef = scan.nextLine().trim();
+        System.out.print("Hedef IP, site veya CIDR (orn 127.0.0.1, example.com, 192.168.1.0/29): ");
+        String hedefGirdisi = scan.nextLine().trim();
+        List<String> hedefler;
+        try {
+            hedefler = TargetResolver.cozumle(hedefGirdisi);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Hatali hedef girisi: " + e.getMessage());
+            scan.close();
+            return;
+        }
 
         System.out.print("Portlar (orn 1-1000, 22,80,443): ");
         List<Integer> portlar;
@@ -34,6 +42,13 @@ public class PortScanner {
         }
         if (portlar.isEmpty()) {
             System.out.println("Hic port girilmedi.");
+            scan.close();
+            return;
+        }
+
+        long gorevSayisi = (long) hedefler.size() * portlar.size();
+        if (gorevSayisi > 2_000_000L) {
+            System.out.println("Cok fazla hedef ve port kombinasyonu: " + gorevSayisi + " (en fazla 2000000)");
             scan.close();
             return;
         }
@@ -51,30 +66,32 @@ public class PortScanner {
             return;
         }
 
-        System.out.println("\n>> Tarama baslatiliyor: " + hedef);
+        System.out.println("\n>> Tarama baslatiliyor: " + hedefGirdisi + " (" + hedefler.size() + " hedef)");
         System.out.println(">> Lutfen bekleyin, sonuclar hazirlaniyor...\n");
 
-        ArrayList<Integer> acikPortlar = new ArrayList<>();
+        ArrayList<String> acikPortlar = new ArrayList<>();
         ExecutorService havuz = Executors.newFixedThreadPool(threadSayisi);
 
         long sureBaslangic = System.currentTimeMillis();
 
-        for (int portNumarasi : portlar) {
-            havuz.submit(() -> {
-                try {
-                    Socket soket = new Socket();
-                    soket.connect(new InetSocketAddress(hedef, portNumarasi), zamanAsimi);
-                    soket.close();
+        for (String hedef : hedefler) {
+            for (int portNumarasi : portlar) {
+                havuz.submit(() -> {
+                    try {
+                        Socket soket = new Socket();
+                        soket.connect(new InetSocketAddress(hedef, portNumarasi), zamanAsimi);
+                        soket.close();
 
-                    String banner = BannerGrabber.bannerAl(hedef, portNumarasi, zamanAsimi);
-                    String ek = banner.isEmpty() ? "" : " | " + banner;
-                    System.out.println("[+] Acik port -> " + portNumarasi + ek);
-                    synchronized(acikPortlar) {
-                        acikPortlar.add(portNumarasi);
+                        String banner = BannerGrabber.bannerAl(hedef, portNumarasi, zamanAsimi);
+                        String ek = banner.isEmpty() ? "" : " | " + banner;
+                        System.out.println("[+] Acik port -> " + hedef + ":" + portNumarasi + ek);
+                        synchronized(acikPortlar) {
+                            acikPortlar.add(hedef + ":" + portNumarasi);
+                        }
+                    } catch (Exception e) {
                     }
-                } catch (Exception e) {
-                }
-            });
+                });
+            }
         }
 
         havuz.shutdown();
