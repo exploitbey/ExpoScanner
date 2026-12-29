@@ -3,6 +3,7 @@ package src;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,22 +21,24 @@ public class PortScanner {
         System.out.println();
 
         System.out.print("Hedef IP veya site: ");
-        String hedef = scan.nextLine();
+        String hedef = scan.nextLine().trim();
 
-        System.out.print("Baslangic portu (örn 1): ");
-        int baslangic = 1;
+        System.out.print("Portlar (orn 1-1000, 22,80,443): ");
+        List<Integer> portlar;
         try {
-            baslangic = Integer.parseInt(scan.nextLine());
-        } catch (Exception e) {}
+            portlar = PortRange.parse(scan.nextLine());
+        } catch (IllegalArgumentException e) {
+            System.out.println("Hatali port girisi: " + e.getMessage());
+            scan.close();
+            return;
+        }
+        if (portlar.isEmpty()) {
+            System.out.println("Hic port girilmedi.");
+            scan.close();
+            return;
+        }
 
-        System.out.print("Bitis portu (örn 1000): ");
-        int bitis = 1000;
-        try {
-            bitis = Integer.parseInt(scan.nextLine());
-        } catch (Exception e) {}
-
-        // Thread sayisini kullaniciya secelim
-        System.out.print("Thread (Hiz - Önerilen 50-100 arasi): ");
+        System.out.print("Thread (Hiz - Onerilen 50-100 arasi): ");
         int threadSayisi = 50;
         try {
             threadSayisi = Integer.parseInt(scan.nextLine());
@@ -45,25 +48,22 @@ public class PortScanner {
         System.out.println(">> Lutfen bekleyin, sonuclar hazirlaniyor...\n");
 
         ArrayList<Integer> acikPortlar = new ArrayList<>();
-        ExecutorService havuz = Executors.newFixedThreadPool(threadSayisi); 
+        ExecutorService havuz = Executors.newFixedThreadPool(threadSayisi);
 
         long sureBaslangic = System.currentTimeMillis();
 
-        for (int i = baslangic; i <= bitis; i++) {
-            final int portNumarasi = i;
+        for (int portNumarasi : portlar) {
             havuz.submit(() -> {
                 try {
                     Socket soket = new Socket();
-                    // Baglanti 2000 ms icinde olmazsa zaman asimi at
-                    soket.connect(new InetSocketAddress(hedef, portNumarasi), 2000); 
+                    soket.connect(new InetSocketAddress(hedef, portNumarasi), 2000);
                     soket.close();
-                    
+
                     System.out.println("[+] Acik port -> " + portNumarasi);
                     synchronized(acikPortlar) {
                         acikPortlar.add(portNumarasi);
                     }
                 } catch (Exception e) {
-                    // kapaliysa veya timeout yediyse buralara duser bir sey yapmaya gerek yok
                 }
             });
         }
@@ -81,7 +81,7 @@ public class PortScanner {
         System.out.println("Toplam gecen sure: " + gecenZaman + " ms");
         System.out.println("Toplam buldugum acik port: " + acikPortlar.size());
         System.out.println("-----------------------------------");
-        
+
         scan.close();
     }
 }
